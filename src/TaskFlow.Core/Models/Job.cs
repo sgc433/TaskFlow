@@ -49,17 +49,8 @@ public class Job
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        if (Status != JobStatus.Pending)
-        {
-            throw new InvalidOperationException(
-                $"Cannot start a job with status {Status}");
-        }
-
-        if (AttemptCount >= MaxAttempts)
-        {
-            throw new InvalidOperationException(
-                "Maximum number of attempts has been reached");
-        }
+        EnsureStatus(JobStatus.Pending);
+        EnsureAttemptsRemaining();
         
         var now = timeProvider.GetUtcNow();
 
@@ -74,4 +65,74 @@ public class Job
         StartedAt = now;
     }
 
+    public void Complete(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        EnsureStatus(JobStatus.Running);
+        
+        var now = timeProvider.GetUtcNow();
+        
+        Status = JobStatus.Completed;
+        FinishedAt = now;
+    }
+
+    public void Fail(string errorMessage, TimeProvider timeProvider)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorMessage);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        EnsureStatus(JobStatus.Running);
+        
+        var now = timeProvider.GetUtcNow();
+        
+        Status = JobStatus.Failed;
+        FinishedAt = now;
+        ErrorMessage = errorMessage;
+    }
+
+    public void Cancel(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        if (Status is not (JobStatus.Pending or JobStatus.Running))
+        {
+            throw new InvalidOperationException(
+                $"Cannot cancel a job with status {Status}");
+        }
+        
+        var now = timeProvider.GetUtcNow();
+        Status = JobStatus.Cancelled;
+        FinishedAt = now;
+    }
+
+    public void ScheduleRetry(DateTimeOffset scheduledAt)
+    {
+        EnsureStatus(JobStatus.Failed);
+        EnsureAttemptsRemaining();
+
+        Status = JobStatus.Pending;
+        ScheduledAt = scheduledAt.ToUniversalTime();
+        StartedAt = null;
+        FinishedAt = null;
+        ErrorMessage = null;
+    }
+
+    private void EnsureAttemptsRemaining()
+    {
+        if (AttemptCount >= MaxAttempts)
+        {
+            throw new InvalidOperationException(
+                "Maximum number of attempts has been reached");
+        }
+    }
+
+    private void EnsureStatus(JobStatus status)
+    {
+        if (Status != status)
+        {
+            throw new InvalidOperationException(
+                $"Expected job statis {status} but actual status is {Status}");
+        }
+    }
 }
