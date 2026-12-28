@@ -41,7 +41,7 @@ public class Job
         AttemptCount = 0;
         MaxAttempts = maxAttempts;
         CreatedAt = now;
-        StartedAt = scheduledAt?.ToUniversalTime() ?? now;
+        ScheduledAt = scheduledAt?.ToUniversalTime() ?? now;
       
     }
 
