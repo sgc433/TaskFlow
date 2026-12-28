@@ -28,4 +28,13 @@ public partial class JobTests
         job.Start(_timeProvider);
         return job;
     }
+    
+    private Job CreateFailedJob(int maxAttempts = 3)
+    {
+        var job = CreateRunningJob(maxAttempts);
+        job.Fail("Test execution error", _timeProvider);
+
+        return job;
+    }
+    
 }
